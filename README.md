@@ -10,16 +10,82 @@ https://github.com/user-attachments/assets/8e201151-1a04-48a5-b2a8-595f0314b98f
 
 A real-time recreation of NASA's visualization [*Plunge Into a Black Hole*](https://svs.gsfc.nasa.gov/14576) (J. Schnittman and B. Powell, Goddard Space Flight Center), with play, pause, scrubbing, chapters and frame stepping. `?t=130` opens it at a given second.
 
-No footage is used. The picture is computed as follows:
+![The camera falls towards the black hole, whirls around it and crosses the horizon](docs/plunge/plunge.webp)
 
-- **Camera path**: one free-fall geodesic with $e = 1$, $l = 1.9984$, integrated in ingoing Eddington–Finkelstein coordinates so that it passes smoothly through the horizon. $l$ and the mass ($4.33 \times 10^6 \, M_\odot$; NASA states 4.3 million) were fitted to the clocks shown in the film.
-- **Light**: every pixel integrates $u'' = -u + \frac{3}{2}u^2$ backwards from the falling camera's own frame, inside and outside the horizon. The lookup tables used by the other pages only cover the exterior.
+*Rendered by this page, shown at about 4.5 times normal speed.*
+
+| | |
+|:---:|:---:|
+| ![The disk seen from a distance](docs/plunge/approach.webp) | ![The disk arching overhead](docs/plunge/orbit.webp) |
+| **0:22** Approach | **0:30** Whirling around the hole |
+| ![All-sky view with the disk ahead](docs/plunge/all-sky.webp) | ![All-sky view at the event horizon](docs/plunge/horizon.webp) |
+| **1:53** The whole sky, brightest straight ahead | **2:10** Crossing the event horizon |
+
+**Controls.** Drag the picture to look around while falling; the camera's path does not change. Keys: `Space` play/pause, `Shift`+arrows look around, `R` look ahead, arrows 5 s, `,` `.` one frame, `1`–`5` chapters, `C` captions, `G` keep the gas orbiting while paused, `I` physics readout, `F` fullscreen.
+
+### The math behind it
+
+No footage is used: every pixel is a light ray traced through curved space-time. Units are $G = c = 1$ with the horizon at $R_s = 1$, and $u = 1/r$. The diagrams are generated from the same equations by `node scripts/plunge_diagrams.mjs`.
+
+#### 1. The fall
+
+![Animated map of the camera's path with its distance and two clocks](docs/plunge/fall.svg)
+
+The camera has no engine. It follows one timelike geodesic with energy $e = 1$ (a fall from rest, very far away) and angular momentum $l = 1.9984$:
+
+$$\left(\frac{dr}{d\tau}\right)^2 = e^2 - (1 - u)(1 + l^2 u^2), \qquad \frac{d\phi}{d\tau} = l\,u^2$$
+
+At exactly $l = 2$ the camera would spiral towards the unstable circular orbit at $r = 2$ forever. Slightly less, and it lingers there before going over the edge. $l$ and the mass ($4.33 \times 10^6 \, M_\odot$; NASA states 4.3 million) were fitted to the clocks shown in the film.
+
+#### 2. Crossing the horizon
+
+![Animated space-time diagram of light cones tipping towards the singularity](docs/plunge/horizon.svg)
+
+The time $t$ of a distant observer becomes infinite at the horizon, which is why the external clock in the film runs away. The simulation uses ingoing Eddington–Finkelstein time instead, which stays finite:
+
+$$v = t + r + \ln|r - 1|, \qquad \frac{dv}{d\tau} = \frac{1 + l^2 u^2}{e + |\dot r|}$$
+
+Nothing special happens to the camera at $r = 1$. What changes is its future: the outgoing edge of its light cone obeys $dr/dv = \frac{1}{2}(1 - u)$, which turns negative inside, so even light aimed outwards falls in.
+
+#### 3. Tracing light
+
+![Animated light rays bending around the hole](docs/plunge/light.svg)
+
+Each pixel's ray is followed backwards from the camera with a fourth-order Runge–Kutta integrator:
+
+$$\frac{d^2u}{d\psi^2} = -u + \frac{3}{2}u^2, \qquad \left(\frac{du}{d\psi}\right)^2 = \frac{1}{b^2} - u^2 + u^3$$
+
+The first equation moves the ray. The second is conserved, and is used inside the horizon to remove rounding errors. For a distant camera, rays with impact parameter $b < \frac{\sqrt{27}}{2} \approx 2.6$ lead back to the horizon and stay black, so the shadow looks 2.6 times wider than the hole itself.
+
+The lookup tables used by the other pages only cover the exterior, so this page integrates every ray live.
+
+#### 4. The disk and the photon ring
+
+![Animated side view of three light paths from the same ring of gas](docs/plunge/images.svg)
+
+A ray can cross the disk plane more than once, and each crossing adds another image of the disk. The first is the disk itself, its far side lifted into an arch. The second shows its underside. The later ones pile up into the thin photon ring at the edge of the shadow.
+
+The gas moves on circular geodesics from $r = 3$ to $12.5$ with angular velocity $\Omega = \sqrt{u^3/2}$. For a photon with energy $E$ and angular momentum $L_z$ around the disk's axis, measured in the camera's frame at unit frequency, the shift is:
+
+$$\frac{\nu_{observed}}{\nu_{emitted}} = \frac{\sqrt{1 - \frac{3}{2}u}}{E - \Omega L_z}$$
+
+This covers the Doppler effect and the gravitational redshift together. The gas is also drawn as it was when the light left it, not as it is now.
+
+#### 5. The view from a falling camera
+
+![Animated slice of the sky around the camera, coloured by frequency shift](docs/plunge/sky.svg)
+
+A photon arriving from direction $\mathbf{n}$ has the four-momentum $k = U - \mathbf{n}$, where $U$ is the camera's four-velocity. Its conserved energy $E = -k \cdot \xi$, with $\xi$ the time symmetry of the space-time, sets the shift of starlight: $\nu_{observed} / \nu_{emitted} = 1/E$. Light from ahead is blueshifted and brightened, and light from behind is dimmed. If $E \le 0$, the ray cannot have come from our universe, and the pixel is black.
+
+The diagram is a slice through the camera's orbital plane. Even close to the singularity, about half of it still shows the sky.
+
+### What is physics and what is matched to the film
+
+- **Computed**: the camera's path and clocks, light bending, frequency shifts, light-travel delay and the motion of the gas.
 - **Sky**: NASA's [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851), denoised, on a sphere at $512 \, R_s$.
-- **Disk**: gas on circular geodesics from $3$ to $12.5 \, R_s$, with Doppler and gravitational shifts and light-travel delay.
-
-Matched to the film by measurement rather than derived: the playback pacing (`src/plunge/pacing.ts`), camera tilts, colour ramp, radial brightness, sky exposure and glow. The disk's individual filaments are procedural, so they differ from NASA's.
-
-Drag the picture to look around while falling; the camera's path does not change. Keys: `Space` play/pause, `Shift`+arrows look around, `R` look ahead, arrows 5 s, `,` `.` one frame, `1`–`5` chapters, `C` captions, `I` physics readout, `F` fullscreen.
+- **Measured from the film**: the playback pacing (`src/plunge/pacing.ts`), camera tilts, colour ramp, radial brightness, how strongly shifts change brightness, sky exposure and glow.
+- **Procedural**: the disk's individual filaments, so they differ from NASA's.
+- **While paused**, the gas keeps orbiting at about the speed it appeared to have during playback. That is for the eye, not physics.
 
 The text uses the [Outfit](https://github.com/Outfitio/Outfit-Fonts) font (SIL Open Font License). This page is not affiliated with or endorsed by NASA.
 
