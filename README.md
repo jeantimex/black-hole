@@ -6,6 +6,25 @@ https://github.com/user-attachments/assets/8e201151-1a04-48a5-b2a8-595f0314b98f
 
 ---
 
+## Plunge Into a Black Hole (`plunge.html`)
+
+A real-time recreation of NASA's visualization [*Plunge Into a Black Hole*](https://svs.gsfc.nasa.gov/14576) (J. Schnittman and B. Powell, Goddard Space Flight Center), with play, pause, scrubbing, chapters and frame stepping. `?t=130` opens it at a given second.
+
+No footage is used. The picture is computed as follows:
+
+- **Camera path**: one free-fall geodesic with $e = 1$, $l = 1.9984$, integrated in ingoing Eddington–Finkelstein coordinates so that it passes smoothly through the horizon. $l$ and the mass ($4.33 \times 10^6 \, M_\odot$; NASA states 4.3 million) were fitted to the clocks shown in the film.
+- **Light**: every pixel integrates $u'' = -u + \frac{3}{2}u^2$ backwards from the falling camera's own frame, inside and outside the horizon. The lookup tables used by the other pages only cover the exterior.
+- **Sky**: NASA's [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851), denoised, on a sphere at $512 \, R_s$.
+- **Disk**: gas on circular geodesics from $3$ to $12.5 \, R_s$, with Doppler and gravitational shifts and light-travel delay.
+
+Matched to the film by measurement rather than derived: the playback pacing (`src/plunge/pacing.ts`), camera tilts, colour ramp, radial brightness, sky exposure and glow. The disk's individual filaments are procedural, so they differ from NASA's.
+
+Drag the picture to look around while falling; the camera's path does not change. Keys: `Space` play/pause, `Shift`+arrows look around, `R` look ahead, arrows 5 s, `,` `.` one frame, `1`–`5` chapters, `C` captions, `I` physics readout, `F` fullscreen.
+
+The text uses the [Outfit](https://github.com/Outfitio/Outfit-Fonts) font (SIL Open Font License). This page is not affiliated with or endorsed by NASA.
+
+---
+
 ## 1. General Relativity & Schwarzschild Geometry
 
 The simulation models the propagation of light rays (null geodesics) and the flight path of the spacecraft (timelike geodesics) in the curved space-time surrounding a non-rotating, spherically symmetric massive body.

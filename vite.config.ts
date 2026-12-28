@@ -15,6 +15,7 @@ export default defineConfig(({ command }) => {
         input: {
           main: resolve(__dirname, 'index.html'),
           webgpu: resolve(__dirname, 'webgpu.html'),
+          plunge: resolve(__dirname, 'plunge.html'),
         },
       },
     },

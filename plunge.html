@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Plunge Into a Black Hole</title>
+    <link rel="icon" type="image/x-icon" href="/black_hole.ico" />
+  </head>
+  <body>
+    <main id="stage">
+      <canvas id="picture"></canvas>
+      <canvas id="overlay"></canvas>
+    </main>
+
+    <div id="intro" hidden>
+      <h1>Plunge into a black hole</h1>
+      <p>A four-minute fall through the event horizon, computed live by your graphics card.</p>
+      <button id="begin">Play</button>
+    </div>
+
+    <div id="message" role="alert" hidden></div>
+    <div id="loading">Loading the sky…</div>
+
+    <dl id="readout" hidden>
+      <dt>Distance from center</dt><dd id="ro_radius"></dd>
+      <dt>Speed</dt><dd id="ro_speed"></dd>
+      <dt>Time dilation</dt><dd id="ro_dilation"></dd>
+      <dt>Brightest blueshift</dt><dd id="ro_blueshift"></dd>
+      <dt>To the singularity</dt><dd id="ro_left"></dd>
+    </dl>
+
+    <button id="recenter" title="Look ahead again (R)" hidden>View turned · Reset</button>
+
+    <section id="controls" aria-label="Playback">
+      <div id="track">
+        <div id="chapters"></div>
+        <input id="scrub" type="range" min="0" step="0.01" value="0" aria-label="Seek" />
+      </div>
+      <div class="row">
+        <button id="play" aria-label="Play">Play</button>
+        <span id="time"></span>
+        <span id="chapter"></span>
+        <span class="gap"></span>
+        <button id="captions" aria-pressed="true" title="Captions (C)">Captions</button>
+        <button id="data" aria-pressed="false" title="Physics readout (I)">Physics</button>
+        <button id="fullscreen" title="Fullscreen (F)">Fullscreen</button>
+        <details id="about">
+          <summary>About</summary>
+          <div>
+            <p>
+              Computed live in your browser. The camera follows a free-fall geodesic
+              around a non-rotating black hole of 4.3 million solar masses, and
+              each pixel is a light ray traced back through curved spacetime.
+            </p>
+            <p>
+              Recreated after
+              <a href="https://svs.gsfc.nasa.gov/14576" target="_blank" rel="noreferrer">NASA’s
+              visualization</a> by J. Schnittman and B. Powell, Goddard Space Flight Center.
+              Sky: <a href="https://svs.gsfc.nasa.gov/4851" target="_blank" rel="noreferrer">Deep
+              Star Maps 2020</a>, NASA/Goddard Scientific Visualization Studio, from Gaia DR2
+              (ESA/Gaia/DPAC). Not affiliated with or endorsed by NASA.
+            </p>
+            <p>
+              Drag the picture, or hold Shift with the arrows, to look around. R: look ahead.
+              Space or click: play or pause. Arrows: 5 seconds. Comma and period: one frame.
+              Number keys: chapters.
+            </p>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <script type="module" src="/src/plunge/main.ts"></script>
+  </body>
+</html>
