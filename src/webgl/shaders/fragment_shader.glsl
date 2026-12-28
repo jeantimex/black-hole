@@ -136,25 +136,27 @@ float RayTrace(float u, float u_dot, float e_square, float delta, float alpha,
 /**
  * @brief Samples the background galaxy nebulae cubemap.
  */
-vec3 GalaxyColor(vec3 dir) {
+vec3 GalaxyColor(vec3 dir, vec3 dx_dir, vec3 dy_dir) {
   dir = stars_orientation * dir;
+  dx_dir = stars_orientation * dx_dir;
+  dy_dir = stars_orientation * dy_dir;
 #if (GRID == 1)
   // Grid mode helper: render monochromatic intensity values
-  return texture(galaxy_cube_texture, dir).rrr;
+  return textureGrad(galaxy_cube_texture, dir, dx_dir, dy_dir).rrr;
 #else
   // Sample nebula radiance and scale to correct physical units
-  return texture(galaxy_cube_texture, dir).rgb * 6.78494e-5;
+  return textureGrad(galaxy_cube_texture, dir, dx_dir, dy_dir).rgb * 6.78494e-5;
 #endif
 }
 
 /**
  * @brief Samples the high-frequency background stars cubemap (LOD query fallback).
  */
-vec3 StarTextureColor(vec3 dir) {
+vec3 StarTextureColor(vec3 dir, vec3 dx_dir, vec3 dy_dir) {
 #if (GRID == 1)
   return vec3(0.8);
 #else
-  return texture(star_cube_texture2, dir).rgb;
+  return textureGrad(star_cube_texture2, dir, dx_dir, dy_dir).rgb;
 #endif
 }
 
@@ -177,10 +179,12 @@ vec3 StarTextureColor(vec3 dir, float lod, out vec2 sub_position) {
 /**
  * @brief Computes final background star contribution, multiplying by lensing magnification.
  */
-vec3 StarColor(vec3 dir, float lensing_amplification_factor) {
+vec3 StarColor(vec3 dir, vec3 dx_dir, vec3 dy_dir,
+               float lensing_amplification_factor) {
 #if (STARS == 1)
   dir = stars_orientation * dir;
-  return DefaultStarColor(dir, lensing_amplification_factor, min_stars_lod);
+  return DefaultStarColor(dir, stars_orientation * dx_dir, stars_orientation * dy_dir,
+                          lensing_amplification_factor, min_stars_lod);
 #else
   return vec3(0.0);
 #endif

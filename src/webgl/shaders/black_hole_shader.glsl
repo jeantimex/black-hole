@@ -310,10 +310,11 @@ Angle RayTrace(Real u, Real u_dot, Real e_square, Angle delta, Angle alpha,
                out Real alpha0, out Real u1, out Angle phi1, out Real t1,
                out Real alpha1);
 vec3 Doppler(vec3 rgb, float doppler_factor);
-vec3 GalaxyColor(vec3 dir);
-vec3 StarTextureColor(vec3 dir);
+vec3 GalaxyColor(vec3 dir, vec3 dx_dir, vec3 dy_dir);
+vec3 StarTextureColor(vec3 dir, vec3 dx_dir, vec3 dy_dir);
 vec3 StarTextureColor(vec3 dir, float lod, out vec2 sub_position);
-vec3 StarColor(vec3 dir, float lensing_amplification_factor);
+vec3 StarColor(vec3 dir, vec3 dx_dir, vec3 dy_dir,
+               float lensing_amplification_factor);
 float Noise(vec2 uv);
 vec4 DiscColor(vec2 p, float t, bool top_side, float doppler_factor);
 
@@ -358,12 +359,8 @@ vec3 DefaultDoppler(highp sampler3D doppler_texture, vec3 rgb,
  * @param min_lod Minimum mipmap level.
  * @return Shaded star brightness.
  */
-vec3 DefaultStarColor(vec3 dir, float lensing_amplification_factor,
-                       float min_lod) {
-  // Compute screen-space gradients of the direction vector
-  vec3 dx_dir = dFdx(dir);
-  vec3 dy_dir = dFdy(dir);
-
+vec3 DefaultStarColor(vec3 dir, vec3 dx_dir, vec3 dy_dir,
+                      float lensing_amplification_factor, float min_lod) {
   // Determine active cube face by finding the coordinate component with the largest magnitude
   vec3 abs_dir = abs(dir);
   float max_abs_dir_comp = max(abs_dir.x, max(abs_dir.y, abs_dir.z));
@@ -392,7 +389,7 @@ vec3 DefaultStarColor(vec3 dir, float lensing_amplification_factor,
   
   if (lod > MAX_FOOTPRINT_LOD) {
     // If footprint is too large, fall back to aggregate background radiance
-    return StarTextureColor(dir);
+    return StarTextureColor(dir, dx_dir, dy_dir);
   }
 
   // Map pixel boundaries to cubemap face texels, looping over the lensed ray footprint to sample stars
@@ -568,6 +565,14 @@ vec3 SceneColor(vec4 camera_position, vec3 p, vec4 k_s, vec3 e_tau, vec3 e_w,
   float delta_prime = delta + max(deflection, 0.0);
   vec3 d_prime = cos(delta_prime) * e_x_prime + sin(delta_prime) * e_y_prime;
 
+  // Screen-space derivatives must be taken here, before branching on whether the ray escapes.
+  // Inside that branch they are undefined at the edge of the shadow, where neighboring pixels
+  // disagree, and some GPU backends (Direct3D 11) then return a ring of extremely bright stars.
+  vec3 dx_q = dFdx(q);
+  vec3 dy_q = dFdy(q);
+  vec3 dx_d_prime = dFdx(d_prime);
+  vec3 dy_d_prime = dFdy(d_prime);
+
   vec3 color = vec3(0.0, 0.0, 0.0);
   
   // If the ray escapes the black hole (deflection >= 0), sample the lensed background stars and galaxies
@@ -576,8 +581,8 @@ vec3 SceneColor(vec4 camera_position, vec3 p, vec4 k_s, vec3 e_tau, vec3 e_w,
     float doppler_factor = g_k_l_receiver / g_k_l_source;
 
     // Estimate the solid angle magnification factor of the lens:
-    float omega = length(cross(dFdx(q), dFdy(q)));
-    float omega_prime = length(cross(dFdx(d_prime), dFdy(d_prime)));
+    float omega = length(cross(dx_q, dy_q));
+    float omega_prime = length(cross(dx_d_prime, dy_d_prime));
     float lensing_amplification_factor = omega / omega_prime;
     
     // Clamp the amplification factor to prevent numerical infinities on Einstein rings
@@ -586,8 +591,9 @@ vec3 SceneColor(vec4 camera_position, vec3 p, vec4 k_s, vec3 e_tau, vec3 e_w,
     // Compute pixel footprint area on the celestial sphere to scale the point star intensities
     float pixel_area = max(omega * (1024.0 * 1024.0), 1.0);
 
-    color += GalaxyColor(d_prime);
-    color += StarColor(d_prime, lensing_amplification_factor / pixel_area);
+    color += GalaxyColor(d_prime, dx_d_prime, dy_d_prime);
+    color += StarColor(d_prime, dx_d_prime, dy_d_prime,
+                       lensing_amplification_factor / pixel_area);
     color = Doppler(color, doppler_factor);
   }
   
