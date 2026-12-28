@@ -32,6 +32,9 @@ class Player {
   private captions = true;
   /** Whether the gas keeps orbiting while the fall is paused. */
   private swirl = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /** The view swinging back to straight ahead: where it started, and progress 0..1. */
+  private homing: { wide: number[]; close: number[]; duration: number; progress: number } | null =
+      null;
   /** Free look, kept apart for the wide shots and for the narrow close-up. */
   private readonly look: { wide: [number, number]; close: [number, number] } =
       { wide: [0, 0], close: [0, 0] };
@@ -117,6 +120,7 @@ class Player {
   private turn(x: number, y: number): void {
     const { view, inset } = this.moment(this.time);
     if (!view) return;
+    this.homing = null; // The viewer takes over.
     const close = inset !== null && inset.scale > 0.5;
     const look = close ? this.look.close : this.look.wide;
     const height = 2 * (close ? inset.view.halfHeight : view.halfHeight);
@@ -127,14 +131,34 @@ class Player {
     this.lookChanged();
   }
 
+  /** Swings the view back to straight ahead, taking longer for larger turns. */
   private lookAhead(): void {
-    this.look.wide.fill(0);
-    this.look.close.fill(0);
+    if (this.homing) return;
+    const { wide, close } = this.look;
+    const angle = Math.max(Math.hypot(...wide), Math.hypot(...close));
+    if (angle === 0) return;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const duration = still ? 0 : Math.min(500 + 350 * angle, 1400);
+    this.homing = { wide: [...wide], close: [...close], duration, progress: 0 };
+    this.lookChanged();
+  }
+
+  private swingBack(elapsed: number): void {
+    const h = this.homing;
+    if (!h) return;
+    h.progress = h.duration > 0 ? Math.min(h.progress + elapsed / h.duration, 1) : 1;
+    const x = h.progress;
+    const left = 1 - x * x * x * (x * (6 * x - 15) + 10); // Starts and stops gently.
+    for (const k of ['wide', 'close'] as const) {
+      // At the end this is exactly zero, so the view is straight ahead again.
+      for (const i of [0, 1]) this.look[k][i] = x < 1 ? h[k][i] * left : 0;
+    }
+    if (x === 1) this.homing = null;
     this.lookChanged();
   }
 
   private lookChanged(): void {
-    $('recenter').hidden = [...this.look.wide, ...this.look.close].every((x) => x === 0);
+    $('recenter').hidden = this.homing !== null || [...this.look.wide, ...this.look.close].every((x) => x === 0);
     this.dirty = true;
   }
 
@@ -189,7 +213,8 @@ class Player {
       const rate = this.intro ? POSTER_GAS_RATE : this.moment(this.time).gasRate;
       this.renderer.diskDrift += Math.min(elapsed, 100) / 1000 * rate;
     }
-    const moving = this.playing || drifting;
+    const moving = this.playing || drifting || this.homing !== null;
+    this.swingBack(Math.min(elapsed, 100));
     if (moving) this.adapt(elapsed, now);
     this.draw(moving ? this.samples : 2, moving ? this.scale : 1, drifting);
     requestAnimationFrame((t) => this.tick(t));
