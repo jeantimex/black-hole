@@ -1,5 +1,5 @@
 import { Inset, Projection, View } from './renderer';
-import { Trajectory, cameraClock, upperShadowEdge } from './trajectory';
+import { L, TIME_UNIT, Trajectory, cameraClock, upperShadowEdge } from './trajectory';
 
 /**
  * The edit of the film: which shot is on screen at each moment, and its captions.
@@ -120,7 +120,30 @@ export const CAPTIONS: Caption[] = [
       'NASA’s Goddard Space Flight Center / J. Schnittman and B. Powell'), size: 40 },
 ];
 
+/**
+ * How fast the visible gas appears to run compared with the camera's own clock: the mean of
+ * 1 / (energy - Ω × angular momentum) over the disk, weighted by brightness. It stays
+ * between 1.24 and 1.72 from r = 43 down to the horizon.
+ */
+const GAS_CLOCK = 1.35;
+/** Angular speed of the gas in the bright part of the disk, at r = 5. */
+const GAS_OMEGA = 1 / Math.sqrt(2 * 5 ** 3);
+
+/**
+ * Speed at which paused gas looks as fast as it does during playback, in r_s/c per second
+ * of film. Early on that is the orbital motion of the gas itself. Later the film slows
+ * down and most of the flow on screen comes from the camera whirling around the hole, so
+ * the camera's angular speed is added. That part is for the eye, not physics.
+ */
+function apparentGasRate(master: number, r: number): number {
+  const secondsPerFrame = cameraClock(master + 0.5) - cameraClock(master - 0.5);
+  const cameraOmega = L / (r * r);
+  return (GAS_CLOCK + cameraOmega / GAS_OMEGA) * secondsPerFrame * FPS / TIME_UNIT;
+}
+
 export interface Moment {
+  /** Speed of the gas while paused, in r_s/c per second. */
+  gasRate: number;
   view: View | null;
   inset: Inset | null;
   brightness: number;
@@ -141,8 +164,9 @@ function tilt(shot: Shot, master: number): number {
 export function moment(seconds: number, trajectory: Trajectory): Moment {
   const frame = seconds * FPS;
   const shot = SHOTS.find((s) => frame >= s.first && frame < s.last);
-  if (!shot) return { view: null, inset: null, brightness: 0, annotated: false };
-  const camera = trajectory.at(cameraClock(frame + shot.offset));
+  if (!shot) return { view: null, inset: null, brightness: 0, annotated: false, gasRate: 0 };
+  const master = frame + shot.offset;
+  const camera = trajectory.at(cameraClock(master));
   const view: View = {
     projection: shot.projection,
     halfHeight: Math.PI / shot.zoom * 9 / 16,
@@ -171,5 +195,6 @@ export function moment(seconds: number, trajectory: Trajectory): Moment {
     view, inset,
     brightness: smooth(ramp(frame, shot.fadeIn)) * (1 - smooth(ramp(frame, shot.fadeOut))),
     annotated: shot === SHOTS[1],
+    gasRate: apparentGasRate(master, camera.r),
   };
 }

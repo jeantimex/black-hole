@@ -84,7 +84,9 @@ export class Trajectory {
       const mid = (lo + hi) >> 1;
       if (this.tau[mid] <= tau) lo = mid; else hi = mid;
     }
-    const f = (tau - this.tau[lo]) / (this.tau[hi] - this.tau[lo]);
+    // The last steps before the singularity are too short to tell apart on this clock.
+    const step = this.tau[hi] - this.tau[lo];
+    const f = step > 0 ? (tau - this.tau[lo]) / step : 1;
     const mix = (a: Float64Array) => a[lo] + (a[hi] - a[lo]) * f;
     const r = mix(this.r);
     const v = mix(this.v);

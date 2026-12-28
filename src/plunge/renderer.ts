@@ -83,6 +83,8 @@ function skyExposure(r: number): number {
 }
 
 export class Renderer {
+  /** Extra time the gas has orbited while the fall was paused, units of r_s/c. */
+  diskDrift = 0;
   private readonly gl: WebGL2RenderingContext;
   private readonly plunge: Program;
   private readonly present: Program;
@@ -145,7 +147,8 @@ export class Renderer {
   }
 
   get samples(): number {
-    return this.main.samples;
+    // A full-size close-up leaves the main picture undrawn.
+    return Math.max(this.main.samples, this.inset.samples);
   }
 
   render(view: View | null, inset: Inset | null, samples: number, brightness: number): void {
@@ -185,7 +188,7 @@ export class Renderer {
     gl.uniform2fv(p.at('look'), view.look);
     gl.uniform1f(p.at('camera_r'), view.camera.r);
     gl.uniform1f(p.at('camera_phi'), view.camera.phi % (2 * Math.PI));
-    gl.uniform1f(p.at('camera_v'), view.camera.v);
+    gl.uniform1f(p.at('camera_v'), view.camera.v + this.diskDrift);
     gl.uniform3fv(p.at('photon_energy'), frame.energy);
     gl.uniform3fv(p.at('photon_radial'), frame.radial);
     gl.uniform3fv(p.at('photon_tangential'), frame.tangential);

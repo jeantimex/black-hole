@@ -8,6 +8,8 @@ const SPEED_OF_LIGHT = 299792.458;
 /** Samples per pixel at which a paused picture is considered finished. */
 const STILL_SAMPLES = 64;
 const POSTER_TIME = 52;
+/** Speed of the gas behind the title, in r_s/c per second. */
+const POSTER_GAS_RATE = 4;
 /** Pointer travel, in pixels, that turns a click into a drag. */
 const DRAG_THRESHOLD = 4;
 
@@ -28,6 +30,8 @@ class Player {
   /** Before the first play, a still from the film shows behind the title. */
   private intro = true;
   private captions = true;
+  /** Whether the gas keeps orbiting while the fall is paused. */
+  private swirl = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   /** Free look, kept apart for the wide shots and for the narrow close-up. */
   private readonly look: { wide: [number, number]; close: [number, number] } =
       { wide: [0, 0], close: [0, 0] };
@@ -96,6 +100,7 @@ class Player {
 
   seek(time: number): void {
     this.leaveIntro();
+    this.renderer.diskDrift = 0;
     this.time = Math.max(0, Math.min(time, DURATION));
     this.dirty = true;
   }
@@ -178,9 +183,15 @@ class Player {
         this.time = DURATION;
         this.setPlaying(false);
       }
-      this.adapt(elapsed, now);
     }
-    this.draw(this.playing ? this.samples : 2, this.playing ? this.scale : 1);
+    const drifting = !this.playing && this.swirl;
+    if (drifting) {
+      const rate = this.intro ? POSTER_GAS_RATE : this.moment(this.time).gasRate;
+      this.renderer.diskDrift += Math.min(elapsed, 100) / 1000 * rate;
+    }
+    const moving = this.playing || drifting;
+    if (moving) this.adapt(elapsed, now);
+    this.draw(moving ? this.samples : 2, moving ? this.scale : 1, drifting);
     requestAnimationFrame((t) => this.tick(t));
   }
 
@@ -203,7 +214,7 @@ class Player {
     this.lastChange = now;
   }
 
-  private draw(samples: number, scale: number): void {
+  private draw(samples: number, scale: number, drifting: boolean): void {
     const box = $('stage').getBoundingClientRect();
     const width = Math.max(Math.round(box.width * devicePixelRatio), 16);
     const height = Math.max(Math.round(box.height * devicePixelRatio), 9);
@@ -215,7 +226,12 @@ class Player {
       this.overlay.draw(this.time, now, this.captions && !this.intro);
       this.updatePanel(now.view?.camera ?? null);
       this.dirty = false;
-    } else if (!now.view || this.renderer.samples >= STILL_SAMPLES) {
+    } else if (!now.view) {
+      return;
+    } else if (drifting) {
+      this.renderer.resize(Math.round(width * scale), Math.round(height * scale));
+      this.renderer.reset();
+    } else if (this.renderer.samples >= STILL_SAMPLES) {
       return;
     }
     this.renderer.render(now.view, now.inset, samples, now.brightness);
@@ -275,6 +291,13 @@ class Player {
       $('data').setAttribute('aria-pressed', `${!$('readout').hidden}`);
       this.dirty = true;
     };
+    const showSwirl = () => $('swirl').setAttribute('aria-pressed', `${this.swirl}`);
+    const swirl = () => {
+      this.swirl = !this.swirl;
+      showSwirl();
+      this.dirty = true;
+    };
+    showSwirl();
     const fullscreen = () => {
       if (document.fullscreenElement) document.exitFullscreen();
       else document.documentElement.requestFullscreen?.().catch(() => {});
@@ -284,6 +307,7 @@ class Player {
     this.bindLook(toggle);
     $('recenter').addEventListener('click', () => this.lookAhead());
     $('captions').addEventListener('click', captions);
+    $('swirl').addEventListener('click', swirl);
     $('data').addEventListener('click', data);
     $('fullscreen').addEventListener('click', fullscreen);
     window.addEventListener('keydown', (e) => {
@@ -291,7 +315,7 @@ class Player {
       const onButton = (e.target as HTMLElement).closest?.('button, summary, a');
       const actions: Record<string, () => void> = {
         r: () => this.lookAhead(),
-        ' ': toggle, k: toggle, c: captions, i: data, f: fullscreen,
+        ' ': toggle, k: toggle, c: captions, g: swirl, i: data, f: fullscreen,
         ArrowLeft: () => this.seek(this.time - 5),
         ArrowRight: () => this.seek(this.time + 5),
         ',': () => this.step(-1),
@@ -337,6 +361,7 @@ class Player {
   still(time: number, width: number, height: number, samples: number, captions: boolean): void {
     this.setPlaying(false);
     this.time = time;
+    this.renderer.diskDrift = 0;
     const now = this.moment(time);
     this.renderer.resize(width, height);
     this.renderer.reset();

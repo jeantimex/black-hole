@@ -183,7 +183,10 @@ a { color: #ffb35c; }
 #readout dd { margin: 0; text-align: right; }
 
 @media (max-width: 720px) {
-  .row { gap: 0; }
+  .row { flex-wrap: wrap; gap: 0; }
   button, summary { padding: 6px 8px; }
+  /* The controls wrap here, so hang the panel from the whole bar instead of its button. */
+  #about { position: static; }
+  #about div { right: 12px; bottom: 100%; left: 12px; width: auto; }
   #chapter, #fullscreen { display: none; }
 }
